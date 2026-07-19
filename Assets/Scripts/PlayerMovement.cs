@@ -1,3 +1,5 @@
+using System.Collections;
+using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
@@ -7,22 +9,37 @@ public class PlayerMovement : MonoBehaviour
     public Rigidbody2D rb;
     public Animator anim;
    
+   private bool isKnockBack ;
+
+   public Player_Combat player_Combat;
+
+
+    private void Update()
+    {
+        if(Input.GetButtonDown("Slash"))
+        {
+            player_Combat.Attack();
+        }
+    }
 
     //Fixed Update is called 50x frame
     void FixedUpdate()
     {
+        if(isKnockBack== false)
+        {
         float horizontal = Input.GetAxis("Horizontal");
         float vertical = Input.GetAxis("Vertical");
         if(horizontal > 0 && transform.localScale.x <0 || horizontal < 0 && transform.localScale.x > 0)
         {
             Flip();
         }
-
-        rb.linearVelocity = new Vector2(horizontal, vertical).normalized * speed;
-
-
         anim.SetFloat("horizontal",Mathf.Abs(horizontal));
         anim.SetFloat("vertical",Mathf.Abs(vertical));
+        rb.linearVelocity = new Vector2(horizontal, vertical).normalized * speed;
+        }
+
+
+        
 
 
         
@@ -31,5 +48,18 @@ public class PlayerMovement : MonoBehaviour
     void Flip(){
         facingDirection *= -1;
         transform.localScale = new Vector3(transform.localScale.x * -1,transform.localScale.y,transform.localScale.z);
+    }
+    public void Knockback(Transform enemy , float force , float stunTime)
+    {
+        isKnockBack = true; 
+        Vector2 direction= (transform.position - enemy.position) . normalized;
+        rb.linearVelocity = direction * force ;
+        StartCoroutine(KnockBackCounter(stunTime));
+    }
+    IEnumerator KnockBackCounter(float stunTime)
+    {
+        yield return new WaitForSeconds(stunTime);
+        rb.linearVelocity = Vector2.zero;
+        isKnockBack = false; 
     }
 }

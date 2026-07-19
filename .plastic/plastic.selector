@@ -1,4 +1,3 @@
 repository "Critto/Critto@7972518400785@cloud"
   path "/"
-    br "/main"
-    co "/main"
+    smartbranch "/main"
