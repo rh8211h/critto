@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38e635d0d35a69c4b8e7238be68cb751, type: 3}
+  m_Name: MaxHealthBoost
+  m_EditorClassIdentifier: Assembly-CSharp::SkillSo
+  skillName: max Health Boost
+  maxLevel: 5
+  skillIcon: {fileID: 5439035362923688692, guid: 97bd8b7a65caa0c4b97d910d1d40a6bf, type: 3}

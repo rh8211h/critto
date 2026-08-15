@@ -2,7 +2,16 @@ using UnityEngine;
 
 public class Enemy_Heath : MonoBehaviour
 {
+
+
+    public int expReward = 3;
+
+    public delegate void MonsterDefeated(int exp);
+    public static event MonsterDefeated OnMosterDefeated;
     public int maxHealth;
+
+
+
     public int currentHealth;
     private void Start() {
         currentHealth = maxHealth;
@@ -17,7 +26,9 @@ public class Enemy_Heath : MonoBehaviour
         
         if(currentHealth > maxHealth) {
              currentHealth = maxHealth ;
-        } else if(currentHealth <=0 ) {
+        } else if(currentHealth <=0 ) 
+        {
+            OnMosterDefeated(expReward);
             Destroy(gameObject);
         } 
     }

@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-    public float speed = 5;
+    
     public int facingDirection = 1;
     public Rigidbody2D rb;
     public Animator anim;
@@ -35,7 +35,7 @@ public class PlayerMovement : MonoBehaviour
         }
         anim.SetFloat("horizontal",Mathf.Abs(horizontal));
         anim.SetFloat("vertical",Mathf.Abs(vertical));
-        rb.linearVelocity = new Vector2(horizontal, vertical).normalized * speed;
+        rb.linearVelocity = new Vector2(horizontal, vertical).normalized * StateManager.Instance.speed;
         }
 
 

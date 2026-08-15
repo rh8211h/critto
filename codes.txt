@@ -1,0 +1,726 @@
+using UnityEngine;
+
+public class enemy_combat : MonoBehaviour
+    
+{
+
+    public int damage = 1;
+    public Transform attackPoint;
+    public float weaponRange;
+    public LayerMask playerLayer;
+    public float knockbackForce;
+    public float stunTime;
+    
+    
+    public void Attack()
+    {
+        Collider2D[] hits = Physics2D.OverlapCircleAll(attackPoint.position , weaponRange , playerLayer);
+        if(hits.Length > 0)
+        {
+            hits[0].GetComponent<PlayerHealth>().ChangeHealth(-damage);
+            hits[0].GetComponent<PlayerMovement>().Knockback(transform,knockbackForce , stunTime);
+        }
+    }
+}
+
+using UnityEngine;
+
+public class Enemy_Heath : MonoBehaviour
+{
+
+
+    public int expReward = 3;
+
+    public delegate void MonsterDefeated(int exp);
+    public static event MonsterDefeated OnMosterDefeated;
+    public int maxHealth;
+
+
+
+    public int currentHealth;
+    private void Start() {
+        currentHealth = maxHealth;
+    }
+
+
+    public void ChangeHealth(int amount)
+    {
+         currentHealth += amount;
+        
+           
+        
+        if(currentHealth > maxHealth) {
+             currentHealth = maxHealth ;
+        } else if(currentHealth <=0 ) 
+        {
+            OnMosterDefeated(expReward);
+            Destroy(gameObject);
+        } 
+    }
+}
+
+using System.Collections;
+using UnityEngine;
+
+public class Enemy_Knocknack : MonoBehaviour
+
+
+{
+
+    private Rigidbody2D rb;
+    private Enemy_Movement enemy_Movement;
+    private void Start()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        enemy_Movement=GetComponent<Enemy_Movement>();
+    }
+    public void Knockback(Transform playerTransform , float knockbackForce,float knockbackTime ,float stunTime)
+    {
+        enemy_Movement.ChangeState(EnemyState.knockback);
+        StartCoroutine(StunTimer(knockbackTime,stunTime));
+        Vector2 direction= (transform.position - playerTransform.position).normalized;
+        rb.linearVelocity= direction * knockbackForce;
+        Debug.Log("knockback ");
+    }
+    IEnumerator StunTimer(float knockbackTime,float stunTime)
+    {
+        yield return new WaitForSeconds(knockbackTime);
+        rb.linearVelocity= Vector2.zero;
+        yield return new WaitForSeconds(stunTime);
+        enemy_Movement.ChangeState(EnemyState.idle);
+    }
+}
+
+using UnityEditor.Tilemaps;
+using UnityEngine;
+using UnityEngine.XR;
+
+public class Enemy_Movement : MonoBehaviour
+{
+    public float speed;
+    public float attackRange=2;
+    public float attavkCooldown=2;  
+    public float playerDetectRange=5;
+    public Transform detectionPoint;
+    public LayerMask playerLayer;
+    private float attackCooldownTimer;
+    private Rigidbody2D rb;
+    private Transform player;
+    private int faceDirection=-1;
+    
+    private Animator anim;
+    private EnemyState enemyState;
+    
+    void Start()
+    {
+        
+        rb = GetComponent<Rigidbody2D>();
+        anim = GetComponent<Animator>();
+        ChangeState(EnemyState.idle);
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+        if(enemyState != EnemyState.knockback){
+        CheckForPlayer();
+        if(attackCooldownTimer > 0)
+        {
+            attackCooldownTimer -= Time.deltaTime;
+        }
+        if(enemyState == EnemyState.chasing){
+            Chase();
+        }
+        else if(enemyState == EnemyState.Attacking)
+        {
+            //do attack stuff
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        }
+    }
+    void Chase()
+    {
+        
+        if(player.position.x > transform.position.x && faceDirection==-1 ||
+            player.position.x < transform.position.x && faceDirection==1)
+            {
+                Flip();
+            }
+            
+        Vector2 direction= (player.position - transform.position).normalized;
+        rb.linearVelocity = direction * speed;
+    }
+    void Flip()
+    {
+        faceDirection *= -1;
+        transform.localScale = new Vector3(transform.localScale.x * -1 , transform.localScale.y,transform.localScale.z  );
+    }
+    private void CheckForPlayer()
+    {  
+        Collider2D[] hits = Physics2D.OverlapCircleAll(detectionPoint.position,playerDetectRange,playerLayer);
+        if (hits.Length > 0)
+        {
+            player =hits[0].transform;
+            //if the player is in attack And cooldown is ready
+            if(Vector2.Distance(transform.position , player.position) <= attackRange && attackCooldownTimer <= 0)
+        {
+            attackCooldownTimer=attavkCooldown;
+            ChangeState(EnemyState.Attacking);
+        }
+        else if(Vector2.Distance(transform.position , player.position)>attackRange && enemyState != EnemyState.Attacking)
+        {
+                ChangeState(EnemyState.chasing);
+        }
+    }
+    else
+    {
+            rb.linearVelocity = Vector2.zero;
+            ChangeState(EnemyState.idle);
+    }
+            
+        
+    }
+   
+     public void ChangeState(EnemyState newState)
+    {
+        //Exit the current animation
+        if(enemyState == EnemyState.idle)
+            anim.SetBool("isIdle", false);
+        else if(enemyState == EnemyState.chasing)
+            anim.SetBool("isChasing", false);
+        else if(enemyState == EnemyState.Attacking)
+            anim.SetBool("isAttacking", false);
+        
+        //update our current animation
+        enemyState = newState ;
+        
+        //update the new animation
+        if(enemyState == EnemyState.idle)
+            anim.SetBool("isIdle", true);
+        else if(enemyState == EnemyState.chasing)
+            anim.SetBool("isChasing", true);
+        else if(enemyState == EnemyState.Attacking)
+            anim.SetBool("isAttacking", true);
+        
+    }
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(detectionPoint.position , playerDetectRange);
+    }
+}
+public enum EnemyState
+{
+    idle,
+    chasing,
+    Attacking,
+
+    knockback
+}
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using System;
+public class ExpManager : MonoBehaviour
+{
+    public int level;
+    public int currentExp;
+    public int expToLevel =10;
+    public float expGrowthMultiplier = 1.2f ; // Add 20% EXP to level each
+    public Slider expSlider;
+    public TMP_Text currentLevelText;
+    public static event Action<int> OnLevelUp;
+    private void Start() {
+        UpdateUI();
+    }
+    private void Update()
+    {
+        if(Input.GetKeyDown(KeyCode.Return))
+        {
+            GainExperience(2);
+        }
+    }
+
+    private void OnEnable() {
+        Enemy_Heath.OnMosterDefeated += GainExperience;
+    }
+    private void OnDisable() {
+        Enemy_Heath.OnMosterDefeated -= GainExperience;
+    }
+    
+    public void GainExperience(int amount)
+    {
+        currentExp += amount;
+        if(currentExp >= expToLevel)
+        {
+            LevelUp();
+        }
+        UpdateUI();
+        
+        
+    }
+    private void LevelUp()
+    {
+        level++;
+        currentExp -= expToLevel;
+        expToLevel = Mathf.RoundToInt(expToLevel * expGrowthMultiplier);
+        OnLevelUp?.Invoke(1);
+    }
+    public void UpdateUI()
+    {
+        expSlider.maxValue = expToLevel;
+        expSlider.value = currentExp;
+        currentLevelText.text = "Level: "+ level;
+    }
+}
+
+using UnityEngine;
+
+public class Player_Combat : MonoBehaviour
+{
+    public Animator anim;
+    public Transform attackPoint;
+    public StatsUI statsUI;
+    public LayerMask enemyLayer;
+  
+    public float coolDown=2;
+    private float timer;
+    private void Update()
+    {
+        if(timer > 0)
+        {
+            timer -= Time.deltaTime;
+        }
+    }
+    public void Attack()
+    {
+        if(timer <= 0 )
+        {
+            anim.SetBool("isAttacking",true);
+            
+            timer = coolDown;
+        }
+    }
+
+    public void DealDamage()
+    
+    {
+        StateManager.Instance.damage += 1;
+        statsUI.UpdateDamege();
+        Collider2D[] enemies = Physics2D.OverlapCircleAll(attackPoint.position , StateManager.Instance.weaponRange ,enemyLayer);
+            if(enemies.Length >0 ){
+                enemies[0].GetComponent<Enemy_Heath>().ChangeHealth(-StateManager.Instance.damage);
+                enemies[0].GetComponent<Enemy_Knocknack>().Knockback(transform , StateManager.Instance.knockbackForce ,StateManager.Instance.knockbackTime, StateManager.Instance.stunTime);
+                
+            }
+
+    }
+    public void FinishAttacking()
+    {
+        anim.SetBool("isAttacking",false);
+    }
+    private void OnDrawGizmosSelected() {
+        Gizmos.color=Color.red;
+        Gizmos.DrawWireSphere(attackPoint.position,StateManager.Instance.weaponRange);
+    }
+
+}
+
+using TMPro;
+using UnityEngine;
+using TMPro;
+
+public class PlayerHealth : MonoBehaviour
+{
+    public TMP_Text HealthText;
+    public Animator HealthTextAnim;
+    private void Start() {
+        HealthText.text="HP: "+StateManager.Instance.currentHealth+" / "+ StateManager.Instance.maxHealth;
+    }
+        
+    
+
+    public void ChangeHealth(int amount)
+    {
+        StateManager.Instance.currentHealth += amount;
+        HealthTextAnim.Play("TextUpdate");
+        HealthText.text="HP:"+StateManager.Instance.currentHealth+"/"+ StateManager.Instance.maxHealth;
+
+
+        if (StateManager.Instance.currentHealth <= 0)
+        {
+            gameObject.SetActive(false);
+        }
+    }
+}
+
+using System.Collections;
+using UnityEditor.Experimental.GraphView;
+using UnityEngine;
+
+public class PlayerMovement : MonoBehaviour
+{
+    
+    public int facingDirection = 1;
+    public Rigidbody2D rb;
+    public Animator anim;
+   
+   private bool isKnockBack ;
+
+   public Player_Combat player_Combat;
+
+
+    private void Update()
+    {
+        if(Input.GetButtonDown("Slash"))
+        {
+            player_Combat.Attack();
+        }
+    }
+
+    //Fixed Update is called 50x frame
+    void FixedUpdate()
+    {
+        if(isKnockBack== false)
+        {
+        float horizontal = Input.GetAxis("Horizontal");
+        float vertical = Input.GetAxis("Vertical");
+        if(horizontal > 0 && transform.localScale.x <0 || horizontal < 0 && transform.localScale.x > 0)
+        {
+            Flip();
+        }
+        anim.SetFloat("horizontal",Mathf.Abs(horizontal));
+        anim.SetFloat("vertical",Mathf.Abs(vertical));
+        rb.linearVelocity = new Vector2(horizontal, vertical).normalized * StateManager.Instance.speed;
+        }
+
+
+        
+
+
+        
+
+    }
+    void Flip(){
+        facingDirection *= -1;
+        transform.localScale = new Vector3(transform.localScale.x * -1,transform.localScale.y,transform.localScale.z);
+    }
+    public void Knockback(Transform enemy , float force , float stunTime)
+    {
+        isKnockBack = true; 
+        Vector2 direction= (transform.position - enemy.position) . normalized;
+        rb.linearVelocity = direction * force ;
+        StartCoroutine(KnockBackCounter(stunTime));
+    }
+    IEnumerator KnockBackCounter(float stunTime)
+    {
+        yield return new WaitForSeconds(stunTime);
+        rb.linearVelocity = Vector2.zero;
+        isKnockBack = false; 
+    }
+}
+
+using UnityEngine;
+using TMPro;
+
+public class StateManager : MonoBehaviour
+{
+    public static StateManager Instance;
+    public TMP_Text healthText;
+    [Header("Combat State")]
+    public int damage;
+    public float weaponRange;
+    public float knockbackForce;
+    public float knockbackTime;
+    public float stunTime;
+     [Header("Movement State")]
+     public int speed;
+     [Header("Health State")]
+     public int maxHealth;
+     public int currentHealth;
+
+     private void Awake() {
+        if(Instance==null)
+        Instance =this;
+        else 
+        Destroy(gameObject);
+        
+      
+        
+     }
+     public void UpdateMaxHealth(int amount)
+   {
+      maxHealth += amount;
+      healthText.text = "HP: "+ currentHealth + "/"+ maxHealth;
+   }
+
+}
+using TMPro;
+using UnityEngine;
+using TMPro;
+
+public class StatsUI : MonoBehaviour
+{
+    public GameObject[] StatsSlot;
+    public CanvasGroup statsCanvas;
+    private bool statsOpen = false;
+    private void Start() {
+        UpdateAllState();
+    }
+    private void Update()
+    {
+        if (Input.GetButtonDown("ToggleStats"))
+        {
+            if(statsOpen)
+            
+                {
+                    Time.timeScale =1 ;
+                    UpdateAllState();
+                    statsCanvas.alpha = 0 ;
+                    statsOpen =false;
+                }
+            else
+            {
+                Time.timeScale =0 ;
+                UpdateAllState();
+                statsCanvas.alpha = 1 ;
+                statsOpen =true;
+            }
+        }
+    }
+
+    public void UpdateDamege(){
+
+        StatsSlot[0].GetComponentInChildren<TMP_Text>().text = "Damage : " + StateManager.Instance.damage;
+    }
+    public void UpdateSpeed(){
+
+        StatsSlot[1].GetComponentInChildren<TMP_Text>().text = "Speed : " + StateManager.Instance.speed;
+    }
+    public void UpdateAllState(){
+
+        UpdateDamege();
+        UpdateSpeed();
+    }
+
+}
+
+using UnityEngine;
+
+public class SkillManager : MonoBehaviour
+{
+    private void OnEnable() {
+        SkillSlot.OnAbilityPointSpent += HandleAbilityPointSpent;
+
+    }
+    private void OnDisable() {
+        SkillSlot.OnAbilityPointSpent -= HandleAbilityPointSpent;
+        
+    }
+    private void HandleAbilityPointSpent(SkillSlot slot)
+    {
+        string skillName = slot.skillSo.skillName;
+
+        switch (skillName)
+        {
+            case "max Health Boost":
+                StateManager.Instance.UpdateMaxHealth(1);
+                break;
+            default:
+                Debug.LogWarning("Unknown skill:" + skillName);
+                break;
+        }
+    }
+}
+
+
+using Unity.VisualScripting;
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using System;
+using System.Collections.Generic;
+
+public class SkillSlot : MonoBehaviour
+{
+    public List<SkillSlot> prerequisiteSkillSlots;
+    public SkillSo skillSo;
+    public int currentLevel;
+    public bool isUnlocked;
+    public Button skillButton;
+    public Image skillIcon;
+    public TMP_Text skillLevelText;
+    public static event Action<SkillSlot> OnAbilityPointSpent;
+    public static event Action<SkillSlot> OnSkillMaxed;
+
+
+    private void OnValidate()
+    {
+        if ( skillSo != null && skillLevelText != null)
+        {
+            
+            UpdateUI();
+        }
+    }
+    public void TryUpgradeSkill () {
+         Debug.Log("Button Clicked");
+        if(isUnlocked && currentLevel < skillSo.maxLevel)
+        {
+            currentLevel++; 
+            OnAbilityPointSpent?.Invoke(this);
+            if(currentLevel >= skillSo.maxLevel)
+            {
+                OnSkillMaxed?.Invoke(this);
+            }
+            UpdateUI();
+        }
+    }
+
+
+    public bool CanUnlockedSkill()
+    {
+        foreach(SkillSlot slot in prerequisiteSkillSlots) {
+            if (!slot.isUnlocked || slot.currentLevel < slot.skillSo.maxLevel)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    public void Unlock()
+    {
+        isUnlocked = true;
+        UpdateUI();
+    }
+
+
+    private void UpdateUI()
+    {
+        
+        skillIcon.sprite= skillSo.skillIcon;
+        if (isUnlocked)
+        {
+            skillButton.interactable=true;
+            skillLevelText.text=currentLevel.ToString()+ "/"+skillSo.maxLevel.ToString();
+            skillIcon.color=Color.white;
+        }
+        else
+        {
+            skillButton.interactable=false;
+            skillLevelText.text="Locked";
+            skillIcon.color=Color.grey;
+        }
+        
+    }
+}
+
+using UnityEngine;
+
+    [CreateAssetMenu(fileName = "NewSkill",menuName = "SkillTree/Skill")]
+public class SkillSo : ScriptableObject
+{
+    public string skillName;
+    public int maxLevel;
+    public Sprite skillIcon;
+}
+using TMPro;
+using UnityEngine;
+using TMPro;
+using UnityEngine.InputSystem.Interactions;
+
+public class SkillTreeManager : MonoBehaviour
+{
+  public SkillSlot[] skillSlots;
+  public TMP_Text   pointsText;
+  public int availablePoints;
+
+
+
+
+   private void OnEnable() {
+    SkillSlot.OnAbilityPointSpent += HandleAbilityPointSpent;
+    SkillSlot.OnSkillMaxed += HandleSkillMaxed;
+    ExpManager.OnLevelUp += UpdateAbilityPoints;
+   }
+   private void OnDisable() {
+    SkillSlot.OnAbilityPointSpent -= HandleAbilityPointSpent;
+    SkillSlot.OnSkillMaxed -= HandleSkillMaxed;
+    ExpManager.OnLevelUp -= UpdateAbilityPoints;
+
+   }
+    private void Start()
+    {
+        Debug.Log(skillSlots.Length);
+
+        foreach(SkillSlot slot in skillSlots) {
+           
+
+            slot.skillButton.onClick.AddListener(() => CheckAvailablePoints(slot));
+            
+            
+        }
+        UpdateAbilityPoints(0);
+        
+    }
+    private void CheckAvailablePoints(SkillSlot slot)
+    {
+        if (availablePoints > 0)
+        {
+            slot.TryUpgradeSkill();
+        }
+    }
+
+
+
+    private void HandleAbilityPointSpent (SkillSlot skillsSlot) {
+        if(availablePoints >0 )
+        {
+            UpdateAbilityPoints(-1);
+        }
+    }
+    private void HandleSkillMaxed(SkillSlot skillSlot)using UnityEngine;
+
+public class ToggleSkillTree : MonoBehaviour
+{
+    public CanvasGroup statsCanvas;
+    private bool skillTreeOpen = false;
+
+    // Update is called once per frame
+    void Update()
+    {
+        if(Input.GetButtonDown("ToggleSkillTree"))
+        {
+            if (skillTreeOpen)
+            {
+                Time.timeScale=1;
+                statsCanvas.alpha = 0 ;
+                statsCanvas.blocksRaycasts = false;
+                skillTreeOpen=false;
+
+            }
+            else
+            {
+                Time.timeScale=0;
+                statsCanvas.alpha = 1 ;
+                statsCanvas.blocksRaycasts = true;
+                skillTreeOpen=true;
+            }
+        }
+    }
+}
+
+    {
+        foreach(SkillSlot slot in skillSlots) {
+            if(!slot.isUnlocked && slot.CanUnlockedSkill())
+            {slot.Unlock();}
+        }
+    }
+    public void UpdateAbilityPoints(int amount)
+    {
+        availablePoints += amount;
+        pointsText.text = "points:"+ availablePoints;
+    }
+}
+
+

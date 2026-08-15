@@ -4,24 +4,22 @@ using TMPro;
 
 public class PlayerHealth : MonoBehaviour
 {
-    public int currentHealth;
-    public int maxHealth;
     public TMP_Text HealthText;
     public Animator HealthTextAnim;
     private void Start() {
-        HealthText.text="HP: "+currentHealth+" / "+ maxHealth;
+        HealthText.text="HP: "+StateManager.Instance.currentHealth+" / "+ StateManager.Instance.maxHealth;
     }
         
     
 
     public void ChangeHealth(int amount)
     {
-        currentHealth += amount;
+        StateManager.Instance.currentHealth += amount;
         HealthTextAnim.Play("TextUpdate");
-        HealthText.text="HP:"+currentHealth+"/"+ maxHealth;
+        HealthText.text="HP:"+StateManager.Instance.currentHealth+"/"+ StateManager.Instance.maxHealth;
 
 
-        if (currentHealth <= 0)
+        if (StateManager.Instance.currentHealth <= 0)
         {
             gameObject.SetActive(false);
         }
